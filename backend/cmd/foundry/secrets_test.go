@@ -312,3 +312,17 @@ func TestSecretsDirMissing(t *testing.T) {
 		}
 	})
 }
+
+// The Azure Blob store has no S3 secret, so a directory without one loads.
+func TestSecretsDirNeedsNoS3SecretForAzureBlob(t *testing.T) {
+	dir := writeSecrets(t)
+	_ = os.Remove(filepath.Join(dir, secretS3))
+	t.Setenv("HELIX_DB_DSN", "helix@tcp(mysql:3306)/helix")
+	t.Setenv("HELIX_LOCAL__SECRETS_DIR", dir)
+	t.Setenv("HELIX_FOUNDRY__OBJECT_STORE__DRIVER", "azure_blob")
+	t.Setenv("HELIX_FOUNDRY__OBJECT_STORE__AZURE__ACCOUNT", "helixdata")
+	t.Setenv("HELIX_FOUNDRY__OBJECT_STORE__AZURE__ACCOUNT_KEY", "a2V5")
+	if _, err := load("foundry.yaml"); err != nil {
+		t.Fatalf("load with azure_blob and no s3-secret: %v", err)
+	}
+}

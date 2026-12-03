@@ -255,7 +255,8 @@ func (c *Config) validate() error {
 	if c.Local.MCPPort < 1 || c.Local.MCPPort > 65535 {
 		return fmt.Errorf("local.mcp_port is a port, 1 to 65535, got %d", c.Local.MCPPort)
 	}
-	if c.Local.S3.AccessKeyID == "" || c.Local.S3.SecretAccessKey == "" {
+	// The S3 keys sign the S3 store's requests only; an Azure Blob store has none.
+	if c.Foundry.ObjectStore.Driver != "azure_blob" && (c.Local.S3.AccessKeyID == "" || c.Local.S3.SecretAccessKey == "") {
 		return errors.New("local.s3.access_key_id and local.s3.secret_access_key are required")
 	}
 	if strings.TrimSpace(c.AWS.Region) == "" {

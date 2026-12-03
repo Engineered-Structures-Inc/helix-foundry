@@ -197,14 +197,21 @@ func (c *Config) fillSecrets() error {
 		}
 		return v, nil
 	}
-	for _, field := range []struct {
+	fields := []struct {
 		file string
 		to   *string
 	}{
 		{secretSiteToken, &c.Local.SiteToken},
-		{secretS3, &c.Local.S3.SecretAccessKey},
 		{secretConnectorKey, &c.Foundry.Connectors.CurrentKey},
-	} {
+	}
+	// The S3 secret signs the S3 store's requests only: an Azure Blob store has none.
+	if c.Foundry.ObjectStore.Driver != "azure_blob" {
+		fields = append(fields, struct {
+			file string
+			to   *string
+		}{secretS3, &c.Local.S3.SecretAccessKey})
+	}
+	for _, field := range fields {
 		if *field.to != "" {
 			continue
 		}
