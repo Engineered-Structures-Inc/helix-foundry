@@ -34,6 +34,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
@@ -179,7 +180,7 @@ type s3API interface {
 // Store keeps documents and their artifacts in one bucket.
 type Store struct {
 	api       s3API
-	presigner *s3.PresignClient
+	presigner presignAPI
 	bucket    string
 	now       func() time.Time
 }
@@ -187,7 +188,19 @@ type Store struct {
 // New is a Store of bucket. Presigning signs locally with the client's
 // credentials; it makes no request.
 func New(client *s3.Client, bucket string) *Store {
-	return &Store{api: client, presigner: s3.NewPresignClient(client), bucket: bucket, now: time.Now}
+	return NewWith(client, s3.NewPresignClient(client), bucket)
+}
+
+// NewWith is a Store of bucket on any object store: api does the reads and writes,
+// and presigner signs the browser's PUTs (objectstore.Open returns both).
+func NewWith(api s3API, presigner presignAPI, bucket string) *Store {
+	return &Store{api: api, presigner: presigner, bucket: bucket, now: time.Now}
+}
+
+// presignAPI signs a PUT. An S3 presign client and objectstore's Azure store both
+// have this method.
+type presignAPI interface {
+	PresignPutObject(context.Context, *s3.PutObjectInput, ...func(*s3.PresignOptions)) (*v4.PresignedHTTPRequest, error)
 }
 
 // PresignPut signs a PUT of the declared bytes to key, valid for ttl. S3 refuses

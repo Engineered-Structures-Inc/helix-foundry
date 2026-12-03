@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/helixdb/helix-foundry/backend/objectstore"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -20,7 +21,6 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/prometheus/client_golang/prometheus"
 	"go.uber.org/dig"
 	"google.golang.org/grpc/status"
@@ -132,7 +132,10 @@ func New(d Deps) (*Task, error) {
 	if err != nil {
 		return nil, fmt.Errorf("foundry-graph-worker: %w", err)
 	}
-	client := s3.NewFromConfig(d.AWS)
+	client, presign, err := objectstore.Open(d.AWS, d.Cfg.Foundry.ObjectStore)
+	if err != nil {
+		return nil, err
+	}
 	bucket := d.Cfg.Foundry.Sync.DataBucket
 	workerID := id.NewWorkerID()
 	t := &Task{deps: d, cfg: cfg, queue: d.DB, boosts: d.Boosts, closeFn: agent.Close, workerID: workerID, now: time.Now, refreshLag: refreshLag}
@@ -143,7 +146,7 @@ func New(d Deps) (*Task, error) {
 	// Claude alone.
 	enrich.Pro = d.Plans
 	t.runner = &runner{
-		db: d.DB, dbs: d.Databases, boosts: d.Boosts, agent: agent, ai: resolver, documents: document.New(client, bucket), cfg: d.Cfg, bucket: bucket, workerID: workerID, now: time.Now,
+		db: d.DB, dbs: d.Databases, boosts: d.Boosts, agent: agent, ai: resolver, documents: document.NewWith(client, presign, bucket), cfg: d.Cfg, bucket: bucket, workerID: workerID, now: time.Now,
 		syncWait: boostSyncWait, syncPoll: boostSyncPoll, enrichment: enrich, maxRequestBytes: ontologyagent.MaxRequestBytes,
 		snapshots: &ontologyagent.SnapshotCache{
 			DB: d.DB, Snapshots: snapshots, WorkDir: cfg.Agent.WorkDir, Dir: ontologyagent.GraphCache,

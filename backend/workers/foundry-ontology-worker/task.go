@@ -5,12 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/helixdb/helix-foundry/backend/objectstore"
 	"log/slog"
 	"sync"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"go.uber.org/dig"
 	"google.golang.org/grpc/status"
 
@@ -95,7 +95,10 @@ func New(d Deps) (*Task, error) {
 		return nil, errors.New("foundry-ontology-worker: foundry.graph.load_rate_limit is set, but the host has no rate-limit boosts")
 	}
 	cfg := d.Cfg.Foundry.Ontology
-	client := s3.NewFromConfig(d.AWS)
+	client, presign, err := objectstore.Open(d.AWS, d.Cfg.Foundry.ObjectStore)
+	if err != nil {
+		return nil, err
+	}
 	snapshots := snapshot.NewS3(client, d.Cfg.Foundry.Sync.DataBucket)
 	t := &Task{deps: d, cfg: cfg, graph: d.Cfg.Foundry.Graph, queue: d.DB, workerID: id.NewWorkerID(), now: time.Now}
 	resolver, err := ai.NewResolver(d.Cfg, d.DB, d.Plans)
@@ -108,7 +111,7 @@ func New(d Deps) (*Task, error) {
 	}
 	limits := cfg.Agent.Limits
 	t.generator = &ontologyagent.Generator{
-		DB: d.DB, Snapshots: snapshots, Documents: document.New(client, d.Cfg.Foundry.Sync.DataBucket), Agent: agent, AI: resolver,
+		DB: d.DB, Snapshots: snapshots, Documents: document.NewWith(client, presign, d.Cfg.Foundry.Sync.DataBucket), Agent: agent, AI: resolver,
 		WorkDir: cfg.Agent.WorkDir, MaxWorkBytes: cfg.Agent.MaxWorkBytes, Now: time.Now, Enrichment: d.Cfg.Foundry.Enrichment.Enabled,
 		Limits: ontologyagent.Limits{MaxUSD: limits.MaxUSD, MaxSteps: uint32(limits.MaxSteps), MaxWallSecs: uint64(limits.MaxWallSecs)},
 	}

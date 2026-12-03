@@ -11,6 +11,7 @@ package foundrydocumentworker
 import (
 	"context"
 	"errors"
+	"github.com/helixdb/helix-foundry/backend/objectstore"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -18,7 +19,6 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"go.uber.org/dig"
 
 	"github.com/helixdb/helix-foundry/backend/config"
@@ -90,7 +90,11 @@ func New(d Deps) (*Task, error) {
 	if d.DB == nil {
 		return nil, errors.New("foundry-document-worker: db not configured")
 	}
-	store := document.New(s3.NewFromConfig(d.AWS), d.Cfg.Foundry.Sync.DataBucket)
+	client, presign, err := objectstore.Open(d.AWS, d.Cfg.Foundry.ObjectStore)
+	if err != nil {
+		return nil, err
+	}
+	store := document.NewWith(client, presign, d.Cfg.Foundry.Sync.DataBucket)
 	tempDir := os.TempDir()
 	cfg := d.Cfg.Foundry.Documents
 	return &Task{

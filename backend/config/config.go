@@ -93,6 +93,7 @@ func (l *LiveAIDefault) Store(d DetectedAIDefault) { l.v.Store(&d) }
 type Foundry struct {
 	Connectors  ConnectorsConfig  `koanf:"connectors"`
 	Sync        SyncConfig        `koanf:"sync"`
+	ObjectStore ObjectStoreConfig `koanf:"object_store"`
 	Ontology    OntologyConfig    `koanf:"ontology"`
 	AI          AIConfig          `koanf:"ai"`
 	Documents   DocumentsConfig   `koanf:"documents"`
@@ -1576,6 +1577,23 @@ func loopback(addr string) bool {
 	return err == nil && ip.IsLoopback()
 }
 
+// ObjectStoreConfig picks the store for snapshots and documents: "s3" (the
+// default: any S3 API, such as AWS or the compose stack's SeaweedFS) or
+// "azure_blob" (Azure Blob Storage, through the account key below).
+type ObjectStoreConfig struct {
+	Driver string          `koanf:"driver"`
+	Azure  AzureBlobConfig `koanf:"azure"`
+}
+
+// AzureBlobConfig is the storage account Foundry's blobs live in. Its key signs
+// the upload URLs the browser PUTs to, so keep it secret.
+type AzureBlobConfig struct {
+	Account    string `koanf:"account"`
+	AccountKey string `koanf:"account_key"`
+	// Endpoint overrides https://<account>.blob.core.windows.net, for an emulator.
+	Endpoint string `koanf:"endpoint"`
+}
+
 // SyncConfig drives the foundry-sync-worker, which copies connector
 // tables into S3 snapshots.
 type SyncConfig struct {
@@ -2328,6 +2346,15 @@ func (c *Config) validateRoles(roles Roles) error {
 		case g.HelixTimeoutSecs < 1:
 			return fmt.Errorf("foundry.graph.helix_timeout_secs must be positive when 'foundry-heal-worker' is in tasks")
 		}
+	}
+	switch f.ObjectStore.Driver {
+	case "", "s3":
+	case "azure_blob":
+		if f.ObjectStore.Azure.Account == "" || f.ObjectStore.Azure.AccountKey == "" {
+			return fmt.Errorf("foundry.object_store.azure.account and account_key must be set for the azure_blob driver")
+		}
+	default:
+		return fmt.Errorf("foundry.object_store.driver must be \"s3\" or \"azure_blob\", not %q", f.ObjectStore.Driver)
 	}
 	if roles.SyncWorker {
 		s := f.Sync

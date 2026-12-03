@@ -9,13 +9,13 @@ package foundryenrichmentworker
 import (
 	"context"
 	"errors"
+	"github.com/helixdb/helix-foundry/backend/objectstore"
 	"log/slog"
 	"runtime/debug"
 	"sync"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"go.uber.org/dig"
 
 	"github.com/helixdb/helix-foundry/backend/config"
@@ -85,7 +85,11 @@ func New(d Deps) (*Task, error) {
 		return nil, errors.New("foundry-enrichment-worker: db not configured")
 	}
 	cfg := d.Cfg.Foundry.Enrichment
-	store := snapshot.NewS3(s3.NewFromConfig(d.AWS), d.Cfg.Foundry.Sync.DataBucket)
+	client, _, err := objectstore.Open(d.AWS, d.Cfg.Foundry.ObjectStore)
+	if err != nil {
+		return nil, err
+	}
+	store := snapshot.NewS3(client, d.Cfg.Foundry.Sync.DataBucket)
 	w := &enrichment.Worker{
 		DB: d.DB, Files: &enrichment.Files{Store: store}, Client: enrichment.NewClient(cfg), Cfg: cfg, WorkerID: id.NewWorkerID(),
 		// Without Foundry plans sold no workspace is on Pro, and no lookup runs.

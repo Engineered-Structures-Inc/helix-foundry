@@ -18,12 +18,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/helixdb/helix-foundry/backend/objectstore"
 	"log/slog"
 	"sync"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"go.uber.org/dig"
 
 	"github.com/helixdb/helix-foundry/backend/agent"
@@ -145,7 +145,11 @@ func New(d Deps) (*Task, error) {
 	// The feed's mirror sits beside the sync's snapshots; a standalone
 	// install reads its history through Helix's relay.
 	if cfg.Feed.Enabled {
-		o.Objects = snapshot.NewS3(s3.NewFromConfig(d.AWS), d.Cfg.Foundry.Sync.DataBucket)
+		client, _, err := objectstore.Open(d.AWS, d.Cfg.Foundry.ObjectStore)
+		if err != nil {
+			return nil, fmt.Errorf("foundry-slack-worker: %w", err)
+		}
+		o.Objects = snapshot.NewS3(client, d.Cfg.Foundry.Sync.DataBucket)
 	}
 	b, err := slackbot.New(o)
 	if err != nil {

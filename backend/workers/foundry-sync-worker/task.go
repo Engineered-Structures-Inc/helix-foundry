@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/helixdb/helix-foundry/backend/objectstore"
 	"log/slog"
 	"math/rand/v2"
 	"os"
@@ -13,7 +14,6 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/prometheus/client_golang/prometheus"
 	"go.uber.org/dig"
 
@@ -176,9 +176,12 @@ func New(d Deps) (*Task, error) {
 		return nil, err
 	}
 	// Event sources' batch objects share the bucket with the snapshots.
-	client := s3.NewFromConfig(d.AWS)
+	client, presign, err := objectstore.Open(d.AWS, d.Cfg.Foundry.ObjectStore)
+	if err != nil {
+		return nil, err
+	}
 	snapshots := snapshot.NewS3(client, d.Cfg.Foundry.Sync.DataBucket)
-	documents := document.New(client, d.Cfg.Foundry.Sync.DataBucket)
+	documents := document.NewWith(client, presign, d.Cfg.Foundry.Sync.DataBucket)
 	ev := d.Cfg.Foundry.Events
 	endpoints := connector.DefaultEndpoints()
 	endpoints.GitHubAppInstall = d.Cfg.Foundry.Connectors.GitHubAppInstallURL

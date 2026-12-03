@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/helixdb/helix-foundry/backend/objectstore"
 	"log/slog"
 	"net"
 	"net/http"
@@ -16,7 +17,6 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
 	gomysql "github.com/go-sql-driver/mysql"
 	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -144,7 +144,11 @@ func run(parent context.Context, cfg *Config) error {
 		logger.Info("created the owner's first workspace", "workspace", seeded.GetId(), "name", seeded.GetDisplayName())
 	}
 	awsCfg := local.AWSConfig(cfg.AWS.Region, cfg.Local.S3)
-	if err := local.CreateBucket(ctx, s3.NewFromConfig(awsCfg), fcfg.Foundry.Sync.DataBucket); err != nil {
+	objects, _, err := objectstore.Open(awsCfg, fcfg.Foundry.ObjectStore)
+	if err != nil {
+		return err
+	}
+	if err := local.CreateBucket(ctx, objects, fcfg.Foundry.Sync.DataBucket); err != nil {
 		return err
 	}
 	detector, err := newDetector(fcfg, logger, os.Getenv)
@@ -328,9 +332,13 @@ func newFront(ctx context.Context, cfg *Config, logger *slog.Logger, probes *pro
 	if link != nil {
 		linker = link
 	}
+	docObjects, docPresign, err := objectstore.Open(awsCfg, fcfg.Foundry.ObjectStore)
+	if err != nil {
+		return nil, err
+	}
 	foundrySvc, err := api.New(api.Deps{
 		Cfg: fcfg, Logger: logger.With("service", "foundry"), DB: st, AWS: awsCfg,
-		Documents: document.New(s3.NewFromConfig(awsCfg), fcfg.Foundry.Sync.DataBucket),
+		Documents: document.NewWith(docObjects, docPresign, fcfg.Foundry.Sync.DataBucket),
 		Databases: dbs,
 		Graph:     local.GraphReader{Directory: directorySvc}, People: local.People{Directory: dir},
 		LocalAI: detector, AgentSessions: sessions, AgentHosts: dir,

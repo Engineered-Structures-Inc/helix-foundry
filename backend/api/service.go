@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/helixdb/helix-foundry/backend/objectstore"
 	"net"
 	"strings"
 	"time"
 
-	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
@@ -174,7 +174,11 @@ func New(d Deps) (*Service, error) {
 	}
 	if bucket := cfg.Foundry.Sync.DataBucket; bucket != "" {
 		// Event sources' batch objects share the bucket with the snapshots.
-		s.deps.EventSends = newEventSends(cfg, snapshot.NewS3(s3.NewFromConfig(d.AWS), bucket), time.Now)
+		client, _, err := objectstore.Open(d.AWS, cfg.Foundry.ObjectStore)
+		if err != nil {
+			return nil, err
+		}
+		s.deps.EventSends = newEventSends(cfg, snapshot.NewS3(client, bucket), time.Now)
 	}
 	if addr := cfg.Read.Address; addr != "" {
 		// Connects lazily: foundry-read may start after the API.
