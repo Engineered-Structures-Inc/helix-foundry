@@ -69,6 +69,11 @@ const databaseChoices: [ConnectorKindName, string, string][] = [
 ];
 const fileChoices: [ConnectorKindName, string, string][] = [
   ["s3", "Amazon S3", "Parquet, JSON and CSV files in a bucket."],
+  [
+    "azure-blob",
+    "Azure Blob Storage",
+    "Parquet, JSON and CSV files in a container.",
+  ],
 ];
 // Set per stamp in next.config.ts: empty where API sources take pieces only
 // over the Helix MCP (prod, local mode).

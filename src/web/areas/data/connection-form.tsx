@@ -900,6 +900,58 @@ export function ConnectionForm({
             onChange={change}
           />
         )}
+        {form.kind === "azure-blob" && (
+          <>
+            <label>
+              Storage account
+              <input
+                autoComplete="off"
+                spellCheck={false}
+                required
+                placeholder="mystorageaccount"
+                value={form.account}
+                onChange={(e) => change({ account: e.target.value })}
+              />
+            </label>
+            <label>
+              Container
+              <input
+                autoComplete="off"
+                spellCheck={false}
+                required
+                placeholder="exports"
+                value={form.container}
+                onChange={(e) => change({ container: e.target.value })}
+              />
+            </label>
+            <label>
+              Folder (optional)
+              <input
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="foundry/"
+                value={form.prefix}
+                onChange={(e) => change({ prefix: e.target.value })}
+              />
+            </label>
+            <label>
+              Shared access signature
+              <input
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                required={credentialRequired}
+                placeholder={
+                  editing
+                    ? "Leave blank to keep the stored signature"
+                    : "sv=…&sig=…"
+                }
+                value={form.sasToken}
+                onChange={(e) => change({ sasToken: e.target.value })}
+              />
+            </label>
+          </>
+        )}
         {(form.kind === "postgres" || form.kind === "mysql") &&
           databaseFields(form.kind).map(({ key, label, placeholder }) => (
             <label key={key}>

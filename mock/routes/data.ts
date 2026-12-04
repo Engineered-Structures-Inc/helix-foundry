@@ -678,6 +678,7 @@ function responseConfig(
       },
     };
   }
+  if ("azureBlob" in settings) return settings;
   const kind = "postgres" in settings ? "postgres" : "mysql",
     d = "postgres" in settings ? settings.postgres : settings.mysql;
   const db = {

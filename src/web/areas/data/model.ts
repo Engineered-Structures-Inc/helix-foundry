@@ -18,6 +18,7 @@ import type {
   GranolaConnectorConfig,
   ListFoundryEventBatchesResponse,
   PostHogConnectorConfig,
+  AzureBlobConnectorConfig,
   S3ConnectorConfig,
   S3ConnectorSetup,
   ConnectorSlackStatus,
@@ -53,6 +54,7 @@ export const KINDS: readonly ConnectorKindName[] = [
   "postgres",
   "mysql",
   "s3",
+  "azure-blob",
   "events",
 ];
 /**
@@ -899,6 +901,15 @@ export type ConnectionForm =
       secretAccessKey: string;
       // Blank for AWS; an S3-compatible store's HTTPS origin otherwise.
       endpoint: string;
+    }
+  | {
+      kind: "azure-blob";
+      account: string;
+      container: string;
+      // The folder; blank reads the whole container.
+      prefix: string;
+      // A container-scoped shared access signature (read and list).
+      sasToken: string;
     };
 
 export function emptyForm(kind: CredentialKind): ConnectionForm {
@@ -961,14 +972,21 @@ export function emptyForm(kind: CredentialKind): ConnectionForm {
         secretAccessKey: "",
         endpoint: "",
       };
+    case "azure-blob":
+      return { kind, account: "", container: "", prefix: "", sasToken: "" };
   }
+}
+
+/** The key a kind's config sets: its proto field's JSON name. */
+function configKey(kind: ConnectorKindName): string {
+  return kind === "azure-blob" ? "azureBlob" : kind;
 }
 
 /** The kind a config sets, or undefined for an empty or unknown config. */
 export function configKind(
   config?: ConnectorConfig | null,
 ): ConnectorKindName | undefined {
-  return config ? KINDS.find((k) => k in config) : undefined;
+  return config ? KINDS.find((k) => configKey(k) in config) : undefined;
 }
 function databaseOf(
   config: ConnectorConfig,
@@ -1066,6 +1084,15 @@ export function formFromConfig(
         roleArn: ("role" in s && s.role?.roleArn) || "",
         accessKeyId: keys?.accessKeyId || "",
         endpoint: keys?.endpoint || "",
+      };
+    }
+    case "azure-blob": {
+      const a = (config as { azureBlob: AzureBlobConnectorConfig }).azureBlob;
+      return {
+        ...form,
+        account: a.account || "",
+        container: a.container || "",
+        prefix: a.prefix || "",
       };
     }
     default:
@@ -1223,6 +1250,16 @@ export function toConfig(
       };
       return { s3 };
     }
+    case "azure-blob": {
+      const prefix = form.prefix.trim();
+      const azureBlob: AzureBlobConnectorConfig = {
+        account: form.account.trim(),
+        container: form.container.trim(),
+        ...(prefix ? { prefix } : {}),
+        ...(tables.length ? { tables } : {}),
+      };
+      return { azureBlob };
+    }
   }
 }
 
@@ -1294,6 +1331,8 @@ export function hasCredential(form: ConnectionForm) {
       return form.access === "role"
         ? !!form.roleArn.trim()
         : !!form.secretAccessKey.trim();
+    case "azure-blob":
+      return !!form.sasToken.trim();
     case "github":
     case "notion":
       return !!form.token.trim();
@@ -1355,6 +1394,12 @@ export function suggestedName(form: ConnectionForm) {
       return form.database.trim() || "PostgreSQL";
     case "mysql":
       return form.database.trim() || "MySQL";
+    case "azure-blob": {
+      const container = form.container.trim(),
+        folder = form.prefix.trim().replace(/^\/+|\/+$/g, "");
+      if (!container) return "Azure Blob Storage";
+      return [container, folder].filter(Boolean).join("/");
+    }
     case "s3": {
       const bucket = form.bucket.trim(),
         folder = form.prefix.trim().replace(/^\/+|\/+$/g, ""),
@@ -1390,6 +1435,8 @@ export function sourceSummary(c: Connector): string {
   if (!config) return c.secretHint || "";
   if ("s3" in config)
     return `s3://${config.s3.bucket || ""}/${config.s3.prefix || ""}`;
+  if ("azureBlob" in config)
+    return `azure://${config.azureBlob.account || ""}/${config.azureBlob.container || ""}/${config.azureBlob.prefix || ""}`;
   const d = databaseOf(config);
   if (d) {
     const where = `${d.host}${d.port ? ":" + d.port : ""}/${d.database}`;

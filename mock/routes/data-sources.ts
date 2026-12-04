@@ -3372,12 +3372,39 @@ export function prepare(
   // sign-in has (no Google subject; PostHog US Cloud only).
   signIn = false,
 ): Source | SourceError {
-  const c = (config || {}) as Partial<Record<ConnectorKindName, any>>;
-  const set = kinds.map((k) => k.name).filter((k) => c[k] !== undefined);
+  // The config's keys are the proto's JSON names: azure-blob's is azureBlob.
+  const jsonKey = (k: string) => (k === "azure-blob" ? "azureBlob" : k);
+  const c = (config || {}) as Partial<Record<string, any>>;
+  const set = kinds
+    .map((k) => k.name)
+    .filter((k) => c[jsonKey(k)] !== undefined);
   if (set.length !== 1) return invalid("config is required");
   const kind = set[0]!,
-    raw = c[kind] || {};
+    raw = c[jsonKey(kind)] || {};
   switch (kind) {
+    case "azure-blob": {
+      const account = String(raw.account || "").trim(),
+        container = String(raw.container || "").trim(),
+        sas = String(raw.sasToken || "").trim();
+      if (!/^[a-z0-9]{3,24}$/.test(account))
+        return invalid(
+          "enter the storage account name (3 to 24 lowercase letters and digits)",
+        );
+      if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(container))
+        return invalid("enter the container name");
+      if (!sas) return invalid("paste the container's shared access signature");
+      const prefix = String(raw.prefix || "")
+        .trim()
+        .replace(/^\/+|\/+$/g, "");
+      return {
+        kind,
+        settings: {
+          azureBlob: { account, container, ...(prefix ? { prefix } : {}) },
+        },
+        secret: sas,
+        workspaceId,
+      };
+    }
     case "stripe": {
       if (signIn) return signedIn(kind, { stripe: {} }, workspaceId);
       const key = String(raw.apiKey || "").trim();

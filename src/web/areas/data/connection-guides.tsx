@@ -424,6 +424,23 @@ GRANT SELECT ON app.* TO 'foundry'@'%';`}</pre>
       <DatabaseReach />
     </>
   ),
+  "azure-blob": () => (
+    <>
+      <p>
+        Helix reads Parquet, JSON, JSON Lines and CSV files (plain, gzip, zstd
+        or bzip2) from one folder of a container. Files with the same shape
+        become one table, named after their folder or file name, and every sync
+        reads them all again.
+      </p>
+      <p>
+        Create a shared access signature for the container in the Azure portal
+        (Storage account › Containers › the container › Generate SAS), with read
+        and list permission and an expiry you can renew. Paste its query string
+        (the part from <code>sv=</code>). Helix stores it sealed and never shows
+        it again.
+      </p>
+    </>
+  ),
   s3: () => (
     <>
       <p>

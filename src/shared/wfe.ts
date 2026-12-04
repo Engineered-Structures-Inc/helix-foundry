@@ -567,6 +567,7 @@ export type ConnectorKindName =
   | "postgres"
   | "mysql"
   | "s3"
+  | "azure-blob"
   | "events";
 
 /** v1S3ConnectorSetup: what a customer's IAM role must trust. */
@@ -769,6 +770,17 @@ export type S3ConnectorConfig = {
   // Tables to sync; empty means every table.
   tables?: string[];
 } & ({ role: S3RoleAuth } | { keys: S3KeyAuth });
+/**
+ * v1AzureBlobConnectorConfig: Parquet, JSON, JSON Lines and CSV files in an
+ * Azure Blob Storage container. `sasToken` is the credential: a container-scoped
+ * shared access signature with read and list permission, never returned.
+ */
+export type AzureBlobConnectorConfig = {
+  account?: string;
+  container?: string;
+  // Folder; empty reads the whole container.
+  prefix?: string;
+};
 /** v1EventSourceField: one top-level field of an API source's pieces. */
 export type EventSourceField = {
   name: string;
@@ -829,6 +841,7 @@ export type ConnectorConfig =
   | { postgres: DatabaseConnectorConfig }
   | { mysql: DatabaseConnectorConfig }
   | { s3: S3ConnectorConfig }
+  | { azureBlob: AzureBlobConnectorConfig }
   | { events: EventsConnectorConfig };
 
 /** v1ConnectorColumn. App connectors (Stripe, PostHog…) have names only. */
