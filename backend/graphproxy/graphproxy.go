@@ -30,6 +30,7 @@
 package graphproxy
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -216,6 +217,13 @@ func (p *Proxy) Close() error { return p.server.Close() }
 
 // ServeHTTP checks and forwards one query.
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// Diagnostic: log what the agent sends, the start of its body, then put the body back.
+	var head []byte
+	if r.Body != nil {
+		head, _ = io.ReadAll(io.LimitReader(r.Body, 600))
+		r.Body = io.NopCloser(io.MultiReader(bytes.NewReader(head), r.Body))
+	}
+	log.From(r.Context()).Info("graph proxy request", "method", r.Method, "path", r.URL.Path, "content_length", r.ContentLength, "body_head", string(head), "attempt_ended", p.ctx.Err() != nil)
 	refuse := refuser(w, r, p.binding.OntologyID)
 	if p.ctx.Err() != nil {
 		refuse(http.StatusServiceUnavailable, "the attempt this proxy served has ended")
