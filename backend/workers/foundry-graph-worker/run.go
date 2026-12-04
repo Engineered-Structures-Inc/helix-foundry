@@ -756,14 +756,20 @@ func (r *runner) serve(ctx context.Context, job *model.FoundryGraphJob, a *attem
 	}
 	a.proxy, a.ontologyCreated = proxy, binding.CreatedAt
 	stop := func() {
-		_ = proxy.Close() // best-effort: the next attempt has its own
-		release()         // after the proxy closes: no write of the attempt outlives its boost
+		// Diagnostic: the agent keeps calling this proxy after an attempt reports its
+		// outcome. The proxy refuses every request once its attempt has ended, so
+		// the release is still at once; only the listener stays open for the grace.
+		release()
+		time.AfterFunc(proxyGrace, func() { _ = proxy.Close() }) // best-effort: the next attempt has its own
 	}
 	return binding, ontologyagent.HelixTarget{
 		URL: proxy.URL(), Token: proxy.Token(), MaxRequestBytes: graphproxy.MaxRequestBytes,
 		TimeoutSecs: uint64(r.cfg.Foundry.Graph.HelixTimeoutSecs),
 	}, stop, nil
 }
+
+// proxyGrace is how long a load's proxy stays open after its attempt ends.
+const proxyGrace = 2 * time.Minute
 
 // update records the attempt's phase and progress; a lost lease ends the attempt.
 func (r *runner) update(ctx context.Context, job *model.FoundryGraphJob, phase model.FoundryGraphJobPhase, a *attempt) error {
