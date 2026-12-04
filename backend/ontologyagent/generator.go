@@ -877,5 +877,10 @@ func (c *SnapshotCache) cache(ctx context.Context, key, path string, room int64)
 	if err = os.Chtimes(tmp.Name(), now, now); err != nil {
 		return 0, err
 	}
+	// The ontology agent runs as its own user, so the copy must be readable by others:
+	// CreateTemp makes it 0600, which the agent could not open.
+	if err = os.Chmod(tmp.Name(), 0o644); err != nil {
+		return 0, err
+	}
 	return n, os.Rename(tmp.Name(), path)
 }
