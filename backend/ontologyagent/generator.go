@@ -710,12 +710,15 @@ func (c *SnapshotCache) Pinned(ctx context.Context, workspaceID string, tables [
 	for _, t := range tables {
 		found, ok := synced[[2]string{t.ConnectorID, t.Table}]
 		if !ok {
+			// Skipped without a source: the agent then reports the table unavailable.
+			log.From(ctx).Warn("ontology agent source has no synced table row", "connector", t.ConnectorID, "table", t.Table)
 			continue
 		}
 		read = append(read, found.pin)
 		keySum := sha256.Sum256([]byte(found.pin.S3Key))
 		keyHash := hex.EncodeToString(keySum[:])
 		keys[keyHash+".jsonl"] = found.pin.S3Key
+		log.From(ctx).Info("ontology agent source staged", "connector", t.ConnectorID, "table", t.Table, "key", found.pin.S3Key, "file", keyHash+".jsonl")
 		var observed Observed // a pin from before pins kept their sync doesn't say
 		if found.pin.SyncID != "" {
 			observed = ObservedSync{At: found.pin.SyncedAt, SyncID: found.pin.SyncID, ChangeSeq: uint64(found.pin.ChangeSeq)}
