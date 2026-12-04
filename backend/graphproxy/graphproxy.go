@@ -224,6 +224,12 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r.Body = io.NopCloser(io.MultiReader(bytes.NewReader(head), r.Body))
 	}
 	log.From(r.Context()).Info("graph proxy request", "method", r.Method, "path", r.URL.Path, "content_length", r.ContentLength, "body_head", string(head), "attempt_ended", p.ctx.Err() != nil)
+	// Diagnostic: record the status and start of the response, so a failed call shows what HelixDB said.
+	rec := &responseRecord{ResponseWriter: w}
+	w = rec
+	defer func() {
+		log.From(r.Context()).Info("graph proxy response", "path", r.URL.Path, "status", rec.status(), "body_head", string(rec.head))
+	}()
 	refuse := refuser(w, r, p.binding.OntologyID)
 	if p.ctx.Err() != nil {
 		refuse(http.StatusServiceUnavailable, "the attempt this proxy served has ended")
@@ -447,4 +453,40 @@ func (c *rechecker) stillBound(ctx context.Context, now func() time.Time, ontolo
 		log.From(ctx).Warn("graph proxy: rechecking the database failed", "ontology", ontologyID, "err", err)
 	}
 	return c.refused
+}
+
+// responseRecord passes a response through and keeps its status and the start of its body.
+type responseRecord struct {
+	http.ResponseWriter
+	code int
+	head []byte
+}
+
+func (r *responseRecord) WriteHeader(code int) {
+	r.code = code
+	r.ResponseWriter.WriteHeader(code)
+}
+
+func (r *responseRecord) Write(b []byte) (int, error) {
+	if r.code == 0 {
+		r.code = http.StatusOK
+	}
+	if room := 600 - len(r.head); room > 0 {
+		r.head = append(r.head, b[:min(room, len(b))]...)
+	}
+	return r.ResponseWriter.Write(b)
+}
+
+// Flush keeps streamed responses streaming.
+func (r *responseRecord) Flush() {
+	if f, ok := r.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+func (r *responseRecord) status() int {
+	if r.code == 0 {
+		return http.StatusOK
+	}
+	return r.code
 }

@@ -773,6 +773,8 @@ const proxyGrace = 2 * time.Minute
 
 // update records the attempt's phase and progress; a lost lease ends the attempt.
 func (r *runner) update(ctx context.Context, job *model.FoundryGraphJob, phase model.FoundryGraphJobPhase, a *attempt) error {
+	// Diagnostic: every phase a load attempt enters, with its progress so far.
+	log.From(ctx).Info("graph job phase", "job", job.ID, "phase", string(phase), "progress", a.progress)
 	err := r.db.UpdateFoundryGraphJob(ctx, job.ID, r.workerID, model.FoundryGraphJobUpdate{
 		Phase: phase, Progress: a.progress, IngestViolations: a.ingestViolations,
 	})
