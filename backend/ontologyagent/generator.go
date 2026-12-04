@@ -356,7 +356,7 @@ func (g *Generator) Run(ctx context.Context, gen *model.OntologyGeneration) (ont
 	case StatusSourceUnavailable:
 		// The next attempt downloads every file again. Only this generation
 		// reads them: the worker runs one at a time.
-		cache.Forget(sources)
+		cache.Forget(ctx, sources)
 		return result, &ontologygen.Failure{Message: "the ontology agent could not read a synced table; Helix will retry",
 			Err: fmt.Errorf("source %s unavailable", turn.Status.Source)}
 	case StatusInvalidInput:
@@ -812,12 +812,19 @@ func (c *SnapshotCache) removeUnused(ctx context.Context, dir string, keep map[s
 
 // Forget removes the tables' files, so the next attempt downloads them again.
 // A document set's files are the attempt's own, staged afresh each time.
-func (c *SnapshotCache) Forget(sources []Source) {
+func (c *SnapshotCache) Forget(ctx context.Context, sources []Source) {
 	for _, s := range sources {
 		if s.Kind != SourceTable {
 			continue
 		}
-		_ = os.Remove(filepath.Join(c.WorkDir, s.Path)) // best-effort: a missing file is downloaded anyway
+		// Logged before the file goes: whether the agent was handed a file that was there.
+		full := filepath.Join(c.WorkDir, s.Path)
+		if info, err := os.Stat(full); err != nil {
+			log.From(ctx).Warn("ontology agent source file missing when forgotten", "source", s.ID, "path", full, "err", err)
+		} else {
+			log.From(ctx).Info("ontology agent source file when forgotten", "source", s.ID, "path", full, "bytes", info.Size(), "mode", info.Mode().String())
+		}
+		_ = os.Remove(full) // best-effort: a missing file is downloaded anyway
 	}
 }
 

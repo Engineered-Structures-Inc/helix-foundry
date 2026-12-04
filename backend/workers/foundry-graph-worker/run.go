@@ -660,7 +660,7 @@ func (r *runner) people(ctx context.Context, job *model.FoundryGraphJob, version
 			Err: permanent(clip("the version's mappings don't fit its tables: "+strings.Join(end.Errors, "; ")), nil),
 		}
 	case ontologyagent.CluesSourceUnavailable:
-		r.snapshots.Forget(sources)
+		r.snapshots.Forget(ctx, sources)
 		return 0, &enrichment.LoadFailure{
 			Err: retry("the ontology agent could not read a synced table; Helix will retry", fmt.Errorf("source %s unavailable", end.Source)),
 		}
@@ -900,7 +900,7 @@ func (r *runner) ingest(ctx context.Context, job *model.FoundryGraphJob, version
 	case ontologyagent.IngestInvalidMappings:
 		return permanent(clip("the version's mappings don't fit its tables: "+strings.Join(result.Errors, "; ")), nil)
 	case ontologyagent.IngestSourceUnavailable:
-		r.snapshots.Forget(tables)
+		r.snapshots.Forget(ctx, tables)
 		return retry("the ontology agent could not read a synced table; Helix will retry", fmt.Errorf("source %s unavailable", result.Source))
 	case ontologyagent.IngestOutcomeUnknown:
 		return retry("a write may not have landed; Helix will retry once the database settles",
