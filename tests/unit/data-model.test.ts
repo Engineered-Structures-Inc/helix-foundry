@@ -71,7 +71,7 @@ const connector = (c: Partial<Connector>): Connector => ({
 });
 
 describe("kinds and roles", () => {
-  it("knows the WFE's seventeen kinds, which are databases and which offer tables", () => {
+  it("knows the WFE's eighteen kinds, which are databases and which offer tables", () => {
     expect(KINDS).toEqual([
       "stripe",
       "workos",
@@ -89,6 +89,7 @@ describe("kinds and roles", () => {
       "mysql",
       "s3",
       "azure-blob",
+      "fabric",
       "events",
     ]);
     expect(isKnownKind("databuddy")).toBe(true);

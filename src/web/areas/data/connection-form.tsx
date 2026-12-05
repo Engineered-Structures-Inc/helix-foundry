@@ -952,6 +952,70 @@ export function ConnectionForm({
             </label>
           </>
         )}
+        {form.kind === "fabric" && (
+          <>
+            <label>
+              Tenant ID
+              <input
+                autoComplete="off"
+                spellCheck={false}
+                required
+                placeholder="00000000-0000-0000-0000-000000000000"
+                value={form.tenantId}
+                onChange={(e) => change({ tenantId: e.target.value })}
+              />
+            </label>
+            <label>
+              Client ID
+              <input
+                autoComplete="off"
+                spellCheck={false}
+                required
+                placeholder="Application (client) ID of the service principal"
+                value={form.clientId}
+                onChange={(e) => change({ clientId: e.target.value })}
+              />
+            </label>
+            <label>
+              Workspace
+              <input
+                autoComplete="off"
+                spellCheck={false}
+                required
+                placeholder="Finance"
+                value={form.workspace}
+                onChange={(e) => change({ workspace: e.target.value })}
+              />
+            </label>
+            <label>
+              Folder in the lakehouse's Files area
+              <input
+                autoComplete="off"
+                spellCheck={false}
+                required
+                placeholder="Sales.Lakehouse/Files/orders"
+                value={form.prefix}
+                onChange={(e) => change({ prefix: e.target.value })}
+              />
+            </label>
+            <label>
+              Client secret
+              <input
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                required={credentialRequired}
+                placeholder={
+                  editing
+                    ? "Leave blank to keep the stored secret"
+                    : "The service principal's secret value"
+                }
+                value={form.clientSecret}
+                onChange={(e) => change({ clientSecret: e.target.value })}
+              />
+            </label>
+          </>
+        )}
         {(form.kind === "postgres" || form.kind === "mysql") &&
           databaseFields(form.kind).map(({ key, label, placeholder }) => (
             <label key={key}>

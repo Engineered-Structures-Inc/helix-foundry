@@ -568,6 +568,7 @@ export type ConnectorKindName =
   | "mysql"
   | "s3"
   | "azure-blob"
+  | "fabric"
   | "events";
 
 /** v1S3ConnectorSetup: what a customer's IAM role must trust. */
@@ -780,6 +781,23 @@ export type AzureBlobConnectorConfig = {
   container?: string;
   // Folder; empty reads the whole container.
   prefix?: string;
+  // Sent when set, never returned.
+  sasToken?: string;
+};
+/**
+ * v1FabricConnectorConfig: Parquet, JSON, JSON Lines and CSV files in the Files
+ * area of a Microsoft Fabric lakehouse, read through OneLake. `clientSecret` is
+ * the Entra service principal's secret, which is the credential and never returned.
+ */
+export type FabricConnectorConfig = {
+  tenantId?: string;
+  clientId?: string;
+  // The workspace's name or ID.
+  workspace?: string;
+  // A folder in the lakehouse's Files area, for example Sales.Lakehouse/Files/orders.
+  prefix?: string;
+  // Sent when set, never returned.
+  clientSecret?: string;
 };
 /** v1EventSourceField: one top-level field of an API source's pieces. */
 export type EventSourceField = {
@@ -842,6 +860,7 @@ export type ConnectorConfig =
   | { mysql: DatabaseConnectorConfig }
   | { s3: S3ConnectorConfig }
   | { azureBlob: AzureBlobConnectorConfig }
+  | { fabric: FabricConnectorConfig }
   | { events: EventsConnectorConfig };
 
 /** v1ConnectorColumn. App connectors (Stripe, PostHog…) have names only. */

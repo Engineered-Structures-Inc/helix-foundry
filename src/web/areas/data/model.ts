@@ -19,6 +19,7 @@ import type {
   ListFoundryEventBatchesResponse,
   PostHogConnectorConfig,
   AzureBlobConnectorConfig,
+  FabricConnectorConfig,
   S3ConnectorConfig,
   S3ConnectorSetup,
   ConnectorSlackStatus,
@@ -55,6 +56,7 @@ export const KINDS: readonly ConnectorKindName[] = [
   "mysql",
   "s3",
   "azure-blob",
+  "fabric",
   "events",
 ];
 /**
@@ -910,6 +912,17 @@ export type ConnectionForm =
       prefix: string;
       // A container-scoped shared access signature (read and list).
       sasToken: string;
+    }
+  | {
+      kind: "fabric";
+      tenantId: string;
+      clientId: string;
+      // The workspace's name or ID.
+      workspace: string;
+      // The folder in the lakehouse's Files area.
+      prefix: string;
+      // The service principal's client secret (read access to the workspace).
+      clientSecret: string;
     };
 
 export function emptyForm(kind: CredentialKind): ConnectionForm {
@@ -974,6 +987,15 @@ export function emptyForm(kind: CredentialKind): ConnectionForm {
       };
     case "azure-blob":
       return { kind, account: "", container: "", prefix: "", sasToken: "" };
+    case "fabric":
+      return {
+        kind,
+        tenantId: "",
+        clientId: "",
+        workspace: "",
+        prefix: "",
+        clientSecret: "",
+      };
   }
 }
 
@@ -1093,6 +1115,16 @@ export function formFromConfig(
         account: a.account || "",
         container: a.container || "",
         prefix: a.prefix || "",
+      };
+    }
+    case "fabric": {
+      const f = (config as { fabric: FabricConnectorConfig }).fabric;
+      return {
+        ...form,
+        tenantId: f.tenantId || "",
+        clientId: f.clientId || "",
+        workspace: f.workspace || "",
+        prefix: f.prefix || "",
       };
     }
     default:
@@ -1252,13 +1284,29 @@ export function toConfig(
     }
     case "azure-blob": {
       const prefix = form.prefix.trim();
+      const sas = form.sasToken.trim();
       const azureBlob: AzureBlobConnectorConfig = {
         account: form.account.trim(),
         container: form.container.trim(),
         ...(prefix ? { prefix } : {}),
         ...(tables.length ? { tables } : {}),
+        // Blank on an edit keeps the stored signature.
+        ...(sas ? { sasToken: sas } : {}),
       };
       return { azureBlob };
+    }
+    case "fabric": {
+      const prefix = form.prefix.trim();
+      const secret = form.clientSecret.trim();
+      const fabric: FabricConnectorConfig = {
+        tenantId: form.tenantId.trim(),
+        clientId: form.clientId.trim(),
+        workspace: form.workspace.trim(),
+        prefix,
+        // Blank on an edit keeps the stored secret.
+        ...(secret ? { clientSecret: secret } : {}),
+      };
+      return { fabric };
     }
   }
 }
@@ -1333,6 +1381,8 @@ export function hasCredential(form: ConnectionForm) {
         : !!form.secretAccessKey.trim();
     case "azure-blob":
       return !!form.sasToken.trim();
+    case "fabric":
+      return !!form.clientSecret.trim();
     case "github":
     case "notion":
       return !!form.token.trim();
@@ -1400,6 +1450,12 @@ export function suggestedName(form: ConnectionForm) {
       if (!container) return "Azure Blob Storage";
       return [container, folder].filter(Boolean).join("/");
     }
+    case "fabric": {
+      const workspace = form.workspace.trim(),
+        folder = form.prefix.trim().replace(/^\/+|\/+$/g, "");
+      if (!workspace) return "Microsoft Fabric";
+      return [workspace, folder].filter(Boolean).join("/");
+    }
     case "s3": {
       const bucket = form.bucket.trim(),
         folder = form.prefix.trim().replace(/^\/+|\/+$/g, ""),
@@ -1437,6 +1493,8 @@ export function sourceSummary(c: Connector): string {
     return `s3://${config.s3.bucket || ""}/${config.s3.prefix || ""}`;
   if ("azureBlob" in config)
     return `azure://${config.azureBlob.account || ""}/${config.azureBlob.container || ""}/${config.azureBlob.prefix || ""}`;
+  if ("fabric" in config)
+    return `fabric://${config.fabric.workspace || ""}/${config.fabric.prefix || ""}`;
   const d = databaseOf(config);
   if (d) {
     const where = `${d.host}${d.port ? ":" + d.port : ""}/${d.database}`;

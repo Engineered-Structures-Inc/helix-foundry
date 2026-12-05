@@ -441,6 +441,24 @@ GRANT SELECT ON app.* TO 'foundry'@'%';`}</pre>
       </p>
     </>
   ),
+  fabric: () => (
+    <>
+      <p>
+        Helix reads Parquet, JSON, JSON Lines and CSV files (plain, gzip, zstd
+        or bzip2) from one folder of a lakehouse's Files area, through OneLake.
+        Files with the same shape become one table, named after their folder or
+        file name, and every sync reads them all again.
+      </p>
+      <p>
+        Register an app in Microsoft Entra, create a client secret for it, and
+        give the app access to the workspace (the Contributor or Member role, or
+        read access to the lakehouse). Enter the tenant ID, the app's client ID,
+        the workspace name, and the folder path (for example{" "}
+        <code>Sales.Lakehouse/Files/orders</code>). Helix stores the secret
+        sealed and never shows it again.
+      </p>
+    </>
+  ),
   s3: () => (
     <>
       <p>

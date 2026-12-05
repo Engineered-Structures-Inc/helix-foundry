@@ -3405,6 +3405,30 @@ export function prepare(
         workspaceId,
       };
     }
+    case "fabric": {
+      const tenantId = String(raw.tenantId || "").trim(),
+        clientId = String(raw.clientId || "").trim(),
+        workspace = String(raw.workspace || "").trim(),
+        secret = String(raw.clientSecret || "").trim(),
+        prefix = String(raw.prefix || "")
+          .trim()
+          .replace(/^\/+|\/+$/g, "");
+      if (!/^[0-9a-fA-F-]{36}$/.test(tenantId))
+        return invalid("enter the Microsoft Entra tenant ID");
+      if (!/^[0-9a-fA-F-]{36}$/.test(clientId))
+        return invalid("enter the service principal's client ID");
+      if (!workspace) return invalid("enter the workspace name or ID");
+      if (!prefix)
+        return invalid("enter the folder in the lakehouse's Files area");
+      if (!secret)
+        return invalid("paste the service principal's client secret");
+      return {
+        kind,
+        settings: { fabric: { tenantId, clientId, workspace, prefix } },
+        secret,
+        workspaceId,
+      };
+    }
     case "stripe": {
       if (signIn) return signedIn(kind, { stripe: {} }, workspaceId);
       const key = String(raw.apiKey || "").trim();

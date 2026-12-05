@@ -74,6 +74,11 @@ const fileChoices: [ConnectorKindName, string, string][] = [
     "Azure Blob Storage",
     "Parquet, JSON and CSV files in a container.",
   ],
+  [
+    "fabric",
+    "Microsoft Fabric",
+    "Parquet, JSON and CSV files in a lakehouse's Files area.",
+  ],
 ];
 // Set per stamp in next.config.ts: empty where API sources take pieces only
 // over the Helix MCP (prod, local mode).
